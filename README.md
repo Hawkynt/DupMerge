@@ -19,6 +19,8 @@
 
 > Tired of duplicate files cluttering up your disk space? DupMerge to the rescue! 🦸‍♂️ This powerful tool helps you manage duplicate files efficiently by creating or removing links to them. Customize how it handles duplicates with a variety of options, from creating symbolic or hard links to setting file size limits and managing read-only attributes.
 
+![Three identical files become three hard links to one copy](docs/hero.svg)
+
 ## 🧭 Vision
 
 Identical files are the cheapest storage win there is: the disk is already holding the bytes, twice.
@@ -80,6 +82,44 @@ DupMerge.exe -t 4 C:\path\to\dir1 C:\path\to\dir2
 # Delete all symbolic links in the specified directory
 DupMerge.exe --delete-symlinks C:\path\to\dir
 ```
+
+## ⚙️ How it works
+
+```mermaid
+flowchart TD
+    A["Folders to scan"] --> B["Crawler threads walk the folders<br/>(-t, default: CPU cores, up to 8)"]
+    B --> C{"Size within<br/>-m … -M?"}
+    C -- no --> X(["skipped"])
+    C -- yes --> D["Group by file size<br/>only same-size files are ever compared"]
+    D --> E{"Already a<br/>hard or symbolic link?"}
+    E -- yes --> L{"Link options"}
+    L -- "-D…" --> L1(["delete the link"])
+    L -- "-R…" --> L2(["replace the link with a real copy"])
+    L -- "-uro" --> L3(["set read-only"])
+    L -- "none, or -v" --> L4(["keep, count it"])
+    E -- no --> F{"-v info only?"}
+    F -- yes --> R(["report, change nothing"])
+    F -- no --> G{"SHA-512 equal to a file<br/>of the same size?"}
+    G -- no --> K(["remember it for later files"])
+    G -- yes --> H{"Every byte equal?<br/>blocks compared from both ends inward"}
+    H -- no --> K
+    H -- yes --> I["Create a hard link beside the duplicate<br/>(-s: fall back to a symbolic link)"]
+    I --> J["Swap it in place of the duplicate<br/>rolled back if any step fails"]
+    J --> M(["-sro: mark it read-only"])
+```
+
+1. **Crawl.** Several threads walk the folders at once and skip files outside the size limits.
+2. **Group by size.** Two files can only be equal if they are the same length, so a file is only
+   ever compared with files of its own size, and each size group is handled by one thread at a time.
+3. **Existing links.** A file that is already a hard or symbolic link is counted, and the link
+   options decide whether it is deleted, turned back into a real copy, or marked read-only.
+4. **Compare.** A new file is first compared by its SHA-512 checksum, which is computed once per file
+   and cached. Only when the checksums match are the files compared byte for byte, alternating blocks
+   from the start and the end so that a difference shows up as early as possible.
+5. **Link.** A duplicate is replaced by a hard link to an earlier copy. With `-s`, a symbolic link
+   is used wherever a hard link is not possible, for example across volumes. The link is created
+   next to the file first and only then swapped into its place, so a failure part-way through
+   leaves the original file in place.
 
 ## 🛠️ Building
 
