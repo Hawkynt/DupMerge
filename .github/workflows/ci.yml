@@ -39,9 +39,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
+          # 10.x compiles the sibling Corlib.Extensions sources (C# 14); 7.x/8.x provide the app and test runtimes.
           dotnet-version: |
             7.x
             8.x
+            10.x
 
       - name: Stamp versions
         shell: bash
