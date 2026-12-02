@@ -18,13 +18,6 @@
     <StartupObject>DupMerge.Program</StartupObject>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <FileVersion>$(Version)</FileVersion>
-    <ILRepackTargetConfigurations>Debug;Release</ILRepackTargetConfigurations>
-    <!-- ILRepack chokes on reference assemblies (Microsoft.CSharp, VisualBasic,
-         Win32.* with Zero PeKind) during self-contained PublishSingleFile on
-         linux-x64. CI passes DisableILRepack=true which turns off the package's
-         default ILRepackBuildEnable. The PublishSingleFile bundle already
-         provides single-file packaging. -->
-    <ILRepackBuildEnable Condition="'$(DisableILRepack)' == 'true'">False</ILRepackBuildEnable>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugType>embedded</DebugType>
@@ -54,17 +47,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="FrameworkExtensions.Corlib" Version="1.0.2.413" />
-    <PackageReference Include="ILRepack.FullAuto" Version="1.6.0">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
     <PackageReference Include="T4.Build" Version="0.2.4" PrivateAssets="All" />
     <None Include="..\..\Framework\Corlib.Extensions\Guard\Against.T4.tt" Link="Libraries\Against.T4.tt">
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>Against.T4.cs</LastGenOutput>
     </None>
     <None Include="app.manifest" />
+  </ItemGroup>
+
+  <!-- The sibling Framework checkout (the FrameworkExtensions repository) is required anyway for the Guard sources above,
+       so the extensions come from there too instead of a pinned, possibly outdated NuGet package.
+       Shipped binaries are single-file publishes; ILRepack is not used because it cannot merge the
+       C# 14 extension-member metadata of Corlib.Extensions and Backports (duplicate ExtensionMarkerAttribute types). -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Framework\Corlib.Extensions\Corlib.Extensions.csproj" />
   </ItemGroup>
 
   <ItemGroup>

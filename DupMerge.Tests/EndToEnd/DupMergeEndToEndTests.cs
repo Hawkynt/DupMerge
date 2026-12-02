@@ -294,4 +294,37 @@ public class DupMergeEndToEndTests {
     Assert.That(stats.FileCount, Is.EqualTo(4)); // All files in nested structure
     Assert.That(stats.FolderCount, Is.GreaterThan(3)); // Root + nested directories
   }
+
+  // issue #2: files smaller than one comparison block, and files whose path exceeds MAX_PATH
+  [Test]
+  [Platform("Win")]
+  [TestCase(1336, 0)]
+  [TestCase(1336, 261)]
+  [TestCase(1, 0)]
+  public void DuplicatesSmallerThanOneBlock_AreHardLinked(int length, int minimumPathLength) {
+    // Arrange
+    var directory = _tempDirectory!;
+    while (Path.Combine(directory, "first.tsx").Length < minimumPathLength)
+      directory = Path.Combine(directory, new string('d', 80));
+
+    Directory.CreateDirectory(directory);
+    var content = Enumerable.Range(0, length).Select(i => (byte)(i * 31 + 7)).ToArray();
+    var first = Path.Combine(directory, "first.tsx");
+    var second = Path.Combine(directory, "second.tsx");
+    File.WriteAllBytes(first, content);
+    File.WriteAllBytes(second, content);
+    Assert.That(first.Length, Is.GreaterThanOrEqualTo(minimumPathLength), "precondition");
+
+    var config = new Configuration { MaximumCrawlerThreads = 1 };
+    var stats = new RuntimeStats();
+
+    // Act
+    DuplicateFileMerger.ProcessFolders(new[] { new DirectoryInfo(_tempDirectory!) }, config, stats);
+
+    // Assert
+    Assert.That(stats.HardLinkStats.Created, Is.EqualTo(1));
+    Assert.That(File.ReadAllBytes(first), Is.EqualTo(content));
+    Assert.That(File.ReadAllBytes(second), Is.EqualTo(content));
+    Assert.That(Directory.GetFiles(directory), Has.Length.EqualTo(2), "no temporary file is left behind");
+  }
 }

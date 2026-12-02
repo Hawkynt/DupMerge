@@ -37,6 +37,7 @@ explicit about size limits and read-only attributes rather than deciding for you
 -   ⚡ **Multithreading Support:** Utilizes multiple threads for faster file processing, automatically adjusting to your CPU cores for optimal performance.
 -   🔒 **Read-Only Attribute Management:** Provides options to set or update the read-only attribute for linked files.
 -   🔗 **Versatile Linking Options:** Enables the creation of both hard links and symbolic links, giving you flexibility in how you manage your files.
+-   📏 **Long Paths:** Handles paths longer than 260 characters without needing the Windows `LongPathsEnabled` setting.
 
 ## 📦 Installation
 
@@ -82,13 +83,13 @@ DupMerge.exe --delete-symlinks C:\path\to\dir
 
 ## 🛠️ Building
 
-DupMerge is developed in C# and can be compiled using the .NET SDK. To get started, you'll need the .NET SDK installed on your machine.
+DupMerge is developed in C# and can be compiled using the .NET SDK. You need the .NET 10 SDK (it compiles the sibling extension library) plus the .NET 7 and 8 targeting packs.
 
 ```batch
 # Clone the repository
 git clone https://github.com/Hawkynt/DupMerge.git
 
-# C--FrameworkExtensions is needed for building a monolithic executable.
+# DupMerge builds against the sources of C--FrameworkExtensions.
 # Clone it into a parallel directory named Framework.
 git clone https://github.com/Hawkynt/C--FrameworkExtensions.git Framework
 
@@ -99,7 +100,11 @@ cd DupMerge
 dotnet build
 ```
 
-This will compile the application and place the executable in the `bin/` directory.
+This will compile the application and place the executable in the `bin/` directory. For a single self-contained binary like the released one:
+
+```batch
+dotnet publish DupMerge/DupMerge.csproj -r win-x64 -c Release -f net7.0 --self-contained -p:PublishSingleFile=true
+```
 
 ## 🤝 Contributing
 

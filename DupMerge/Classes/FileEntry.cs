@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using Libraries;
 
 namespace Classes;
@@ -212,64 +213,7 @@ internal sealed class FileEntry {
       // NOTE: STEP 3: compare bytewise
       using var sourceStream = new FileStream(this._Source.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
       using var comparisonStream = new FileStream(other._Source.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);
-
-      var bufferLength = _Pool.BufferSize;
-    
-      // NOTE: we're going to compare buffers (A, A') while reading the next blocks (B, B') in already
-      using var sba = _Pool.Use();
-      using var cba = _Pool.Use();
-      var sourceBufferA = sba.Buffer;
-      var comparisonBufferA = cba.Buffer;
-
-      using var sbb = _Pool.Use();
-      using var cbb = _Pool.Use();
-      var sourceBufferB = sbb.Buffer;
-      var comparisonBufferB = cbb.Buffer;
-
-      var blockCount = Math.DivRem(myLength, bufferLength, out var lastBlockSize);
-
-      // if there are bytes left in a partly filled last block - we need one block more
-      if (lastBlockSize != 0)
-        ++blockCount;
-
-      using var enumerator = BlockIndexShuffler.Shuffle(blockCount).GetEnumerator();
-
-      // NOTE: should never land here, because only 0-byte files would get us an empty enumerator
-      if (!enumerator.MoveNext())
-        return false;
-
-      var blockIndex = enumerator.Current;
-
-      // start reading buffers into A and A'
-      var sourceAsync = sourceStream.ReadBytesAsync(blockIndex * bufferLength, sourceBufferA);
-      var comparisonAsync = comparisonStream.ReadBytesAsync(blockIndex * bufferLength, comparisonBufferA);
-      int sourceBytes;
-      int comparisonBytes;
-
-      while (enumerator.MoveNext()) {
-        sourceBytes = sourceAsync.Result;
-        comparisonBytes = comparisonAsync.Result;
-
-        // start reading next buffers into B and B'
-        blockIndex = enumerator.Current;
-        sourceAsync = sourceStream.ReadBytesAsync(blockIndex * bufferLength, sourceBufferB);
-        comparisonAsync = comparisonStream.ReadBytesAsync(blockIndex * bufferLength, comparisonBufferB);
-
-        // compare A and A' and return false upon difference
-        if (!BlockComparer.IsEqual(sourceBufferA, sourceBytes, comparisonBufferA, comparisonBytes))
-          return false;
-
-        // switch A and B and A' and B'
-        (sourceBufferA, sourceBufferB, comparisonBufferA, comparisonBufferB)
-          = (sourceBufferB, sourceBufferA, comparisonBufferB, comparisonBufferA)
-          ;
-
-      }
-
-      // compare A and A'
-      sourceBytes = sourceAsync.Result;
-      comparisonBytes = comparisonAsync.Result;
-      return BlockComparer.IsEqual(sourceBufferA, sourceBytes, comparisonBufferA, comparisonBytes);
+      return AreStreamsEqual(sourceStream, comparisonStream, _Pool);
 
     } catch (Exception e) {
 
@@ -279,6 +223,107 @@ internal sealed class FileEntry {
       // if either file could not be read - assume they are not equal because we can't be sure
       return false;
     }
+  }
+
+  /// <summary>
+  /// Compares two seekable streams block by block, reading the next pair of blocks while comparing the current one.
+  /// </summary>
+  /// <param name="source">The source stream.</param>
+  /// <param name="comparison">The stream to compare with.</param>
+  /// <param name="pool">The pool to rent the block buffers from; its buffer size is the block size.</param>
+  /// <returns><see langword="true"/> if both streams have the same length and content; otherwise, <see langword="false"/>.</returns>
+  internal static bool AreStreamsEqual(Stream source, Stream comparison, BufferPool pool) {
+    var length = source.Length;
+    if (length != comparison.Length)
+      return false;
+
+    if (length == 0)
+      return true;
+
+    var bufferLength = pool.BufferSize;
+
+    // NOTE: we're going to compare buffers (A, A') while reading the next blocks (B, B') in already
+    using var sba = pool.Use();
+    using var cba = pool.Use();
+    var sourceBufferA = sba.Buffer;
+    var comparisonBufferA = cba.Buffer;
+
+    using var sbb = pool.Use();
+    using var cbb = pool.Use();
+    var sourceBufferB = sbb.Buffer;
+    var comparisonBufferB = cbb.Buffer;
+
+    var blockCount = Math.DivRem(length, bufferLength, out var lastBlockSize);
+
+    // if there are bytes left in a partly filled last block - we need one block more
+    if (lastBlockSize != 0)
+      ++blockCount;
+
+    using var enumerator = BlockIndexShuffler.Shuffle(blockCount).GetEnumerator();
+
+    // NOTE: should never land here, because only 0-byte files would get us an empty enumerator
+    if (!enumerator.MoveNext())
+      return false;
+
+    var blockIndex = enumerator.Current;
+
+    // start reading buffers into A and A'
+    var sourceAsync = ReadBlock(source, blockIndex, sourceBufferA);
+    var comparisonAsync = ReadBlock(comparison, blockIndex, comparisonBufferA);
+    int sourceBytes;
+    int comparisonBytes;
+
+    while (enumerator.MoveNext()) {
+      sourceBytes = sourceAsync.Result;
+      comparisonBytes = comparisonAsync.Result;
+
+      // start reading next buffers into B and B'
+      blockIndex = enumerator.Current;
+      sourceAsync = ReadBlock(source, blockIndex, sourceBufferB);
+      comparisonAsync = ReadBlock(comparison, blockIndex, comparisonBufferB);
+
+      // compare A and A' and return false upon difference
+      if (!BlockComparer.IsEqual(sourceBufferA, sourceBytes, comparisonBufferA, comparisonBytes))
+        return false;
+
+      // switch A and B and A' and B'
+      (sourceBufferA, sourceBufferB, comparisonBufferA, comparisonBufferB)
+        = (sourceBufferB, sourceBufferA, comparisonBufferB, comparisonBufferA)
+        ;
+    }
+
+    // compare A and A'
+    sourceBytes = sourceAsync.Result;
+    comparisonBytes = comparisonAsync.Result;
+    return BlockComparer.IsEqual(sourceBufferA, sourceBytes, comparisonBufferA, comparisonBytes);
+
+    // NOTE: the last block is usually only partly filled - ask for the bytes left, not for a whole block
+    Task<int> ReadBlock(Stream stream, long index, byte[] buffer) {
+      var position = index * bufferLength;
+      return _ReadFullyAsync(stream, position, buffer, (int)Math.Min(bufferLength, length - position));
+    }
+  }
+
+  /// <summary>
+  /// Reads exactly <paramref name="count"/> bytes from the given position, unless the stream ends earlier.
+  /// </summary>
+  /// <param name="stream">The seekable stream to read from.</param>
+  /// <param name="position">The absolute position to start reading at.</param>
+  /// <param name="buffer">The buffer to fill from its start.</param>
+  /// <param name="count">The number of bytes to read.</param>
+  /// <returns>The number of bytes actually read.</returns>
+  private static async Task<int> _ReadFullyAsync(Stream stream, long position, byte[] buffer, int count) {
+    stream.Seek(position, SeekOrigin.Begin);
+    var offset = 0;
+    while (offset < count) {
+      var bytesRead = await stream.ReadAsync(buffer, offset, count - offset).ConfigureAwait(false);
+      if (bytesRead == 0)
+        break;
+
+      offset += bytesRead;
+    }
+
+    return offset;
   }
 
 }

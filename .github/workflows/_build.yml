@@ -54,9 +54,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
+          # 10.x compiles the sibling Corlib.Extensions sources (C# 14); 7.x/8.x provide the app and test runtimes.
           dotnet-version: |
             7.x
             8.x
+            10.x
 
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
@@ -73,11 +75,7 @@ jobs:
 
       - name: Publish net7.0 ${{ matrix.rid }} (single-file, self-contained)
         working-directory: DupMerge
-        # DisableILRepack: PublishSingleFile already produces a single-file
-        # bundle; ILRepack would additionally try to repack framework ref
-        # assemblies (Microsoft.CSharp.dll etc.) that have Zero PeKind and
-        # fail loading.
-        run: dotnet publish DupMerge/DupMerge.csproj -r ${{ matrix.rid }} -c Release -f net7.0 --self-contained -p:PublishSingleFile=true -p:DisableILRepack=true --output publish/${{ matrix.rid }}
+        run: dotnet publish DupMerge/DupMerge.csproj -r ${{ matrix.rid }} -c Release -f net7.0 --self-contained -p:PublishSingleFile=true --output publish/${{ matrix.rid }}
 
       - name: Package zip
         shell: bash
