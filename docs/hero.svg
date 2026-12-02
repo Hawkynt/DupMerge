@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="960" height="340" role="img" aria-labelledby="t d">
+  <title id="t">DupMerge</title>
+  <desc id="d">Before: three identical 48 MB files in three folders each store their own bytes, 144 MB in total. After DupMerge: the same three paths are hard links to one copy, 48 MB in total.</desc>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#94a3b8"/>
+    </marker>
+    <marker id="headTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#2dd4bf"/>
+    </marker>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace; font-size: 14px; fill: #e2e8f0; }
+    .head { font-size: 13px; font-weight: 700; letter-spacing: .12em; fill: #94a3b8; }
+    .sum { font-size: 15px; font-weight: 600; }
+    .blk { font-size: 14px; font-weight: 700; fill: #0f172a; }
+    .card { fill: #1e293b; stroke: #334155; stroke-width: 1.5; }
+    .tag { font-size: 15px; fill: #cbd5e1; }
+  </style>
+
+  <rect width="960" height="340" rx="18" fill="url(#bg)"/>
+
+  <!-- before -->
+  <text x="40" y="44" class="head">BEFORE</text>
+  <text x="400" y="44" class="sum" fill="#fbbf24" text-anchor="end">3 copies · 144 MB</text>
+
+  <g>
+    <rect x="40" y="70" width="230" height="44" rx="8" class="card"/>
+    <text x="56" y="97" class="mono">v1.0/intro.mp4</text>
+    <line x1="270" y1="92" x2="316" y2="92" stroke="#94a3b8" stroke-width="2" marker-end="url(#head)"/>
+    <rect x="320" y="72" width="80" height="40" rx="6" fill="#f59e0b"/>
+    <text x="360" y="97" class="blk" text-anchor="middle">48 MB</text>
+
+    <rect x="40" y="130" width="230" height="44" rx="8" class="card"/>
+    <text x="56" y="157" class="mono">v1.1/intro.mp4</text>
+    <line x1="270" y1="152" x2="316" y2="152" stroke="#94a3b8" stroke-width="2" marker-end="url(#head)"/>
+    <rect x="320" y="132" width="80" height="40" rx="6" fill="#f59e0b"/>
+    <text x="360" y="157" class="blk" text-anchor="middle">48 MB</text>
+
+    <rect x="40" y="190" width="230" height="44" rx="8" class="card"/>
+    <text x="56" y="217" class="mono">v1.2/intro.mp4</text>
+    <line x1="270" y1="212" x2="316" y2="212" stroke="#94a3b8" stroke-width="2" marker-end="url(#head)"/>
+    <rect x="320" y="192" width="80" height="40" rx="6" fill="#f59e0b"/>
+    <text x="360" y="217" class="blk" text-anchor="middle">48 MB</text>
+  </g>
+
+  <!-- the tool -->
+  <g>
+    <line x1="428" y1="152" x2="528" y2="152" stroke="#2dd4bf" stroke-width="3" marker-end="url(#headTeal)"/>
+    <text x="478" y="138" font-size="16" font-weight="800" fill="#f8fafc" text-anchor="middle">DupMerge</text>
+    <text x="478" y="176" font-size="12" fill="#94a3b8" text-anchor="middle">same bytes?</text>
+    <text x="478" y="192" font-size="12" fill="#94a3b8" text-anchor="middle">link them</text>
+  </g>
+
+  <!-- after -->
+  <text x="560" y="44" class="head">AFTER</text>
+  <text x="920" y="44" class="sum" fill="#2dd4bf" text-anchor="end">3 hard links · 48 MB</text>
+
+  <g>
+    <rect x="560" y="70" width="230" height="44" rx="8" class="card"/>
+    <text x="576" y="97" class="mono">v1.0/intro.mp4</text>
+    <rect x="560" y="130" width="230" height="44" rx="8" class="card"/>
+    <text x="576" y="157" class="mono">v1.1/intro.mp4</text>
+    <rect x="560" y="190" width="230" height="44" rx="8" class="card"/>
+    <text x="576" y="217" class="mono">v1.2/intro.mp4</text>
+
+    <path d="M790 92 C 815 92, 815 136, 836 136" fill="none" stroke="#2dd4bf" stroke-width="2" marker-end="url(#headTeal)"/>
+    <line x1="790" y1="152" x2="836" y2="152" stroke="#2dd4bf" stroke-width="2" marker-end="url(#headTeal)"/>
+    <path d="M790 212 C 815 212, 815 168, 836 168" fill="none" stroke="#2dd4bf" stroke-width="2" marker-end="url(#headTeal)"/>
+
+    <rect x="840" y="122" width="80" height="60" rx="6" fill="#2dd4bf"/>
+    <text x="880" y="157" class="blk" text-anchor="middle">48 MB</text>
+  </g>
+
+  <line x1="40" y1="266" x2="920" y2="266" stroke="#334155" stroke-width="1"/>
+  <text x="480" y="302" class="tag" text-anchor="middle">Identical files become hard links to one copy. Every path stays where it was; the space comes back.</text>
+</svg>
