@@ -141,10 +141,11 @@ internal static class DuplicateFileMerger {
     var checksum = knownWithThisLength.GetOrAdd(myKey, new FileEntry(item));
 
     var isHardLink = false;
-    IEnumerable<FileInfo> hardlinks;
+    FileInfo[] hardlinks;
 
     try {
-      hardlinks = item.GetHardLinkTargets().Where(i=>i.FullName != item.FullName);
+      // NOTE: enumerate here - the targets are queried lazily, and errors must land in this catch, not in the loop below
+      hardlinks = item.GetHardLinkTargets().Where(i => i.FullName != item.FullName).ToArray();
     } catch (Exception e) {
       _RemoveFileEntry(item, knownWithThisLength);
       Console.WriteLine($"[Error] Could not enumerate HardLinks {item.FullName}: {e.Message}");
