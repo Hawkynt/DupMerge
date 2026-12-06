@@ -5,10 +5,11 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches-ignore: [main, merge-train]
   pull_request:
     branches: [main]
   workflow_call: {}
+  workflow_dispatch: {}
 
 # Force JavaScript-based actions to run on Node 24 instead of the deprecated Node 20 ahead of
 # the 2026-06-16 hard cutover, until we bump each action to a Node-24-native major version.

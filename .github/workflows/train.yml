@@ -1,0 +1,30 @@
+name: Train
+
+# The merge train: the only way into main. Specification: RepositoryTemplate's CONTRIBUTING.md,
+# "The merge train". Wakes on a finished Smoke or CI run, on a `/merge` comment, and every 30 minutes.
+on:
+  workflow_run:
+    workflows: [Smoke, CI]
+    types: [completed]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+  contents: write
+  issues: write
+  pull-requests: write
+  statuses: write
+
+jobs:
+  train:
+    uses: Hawkynt/RepositoryTemplate/.github/workflows/merge-train.yml@v1
+    secrets: inherit
+    with:
+      # No reduced tier here: ci.yml runs on working-branch pushes and is the gate as well.
+      gate-workflow: ci.yml
+      # Regenerate documents and images on main after every landing.
+      refresh-workflows: ''
